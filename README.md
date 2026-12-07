@@ -3,6 +3,8 @@
 Trae Use Token 是一个非官方、本地优先的 TRAE CN 扩展，用于观察模型调用的 Token、
 缓存命中和积分消耗。仪表盘直接显示在 TRAE 内，不需要额外安装 Node.js，也不会把记录上传到云端。
 
+![Trae Use Token 仪表盘（演示模式）](docs/dashboard.png)
+
 > 本仓库是 [firerlAGI/TraeUseToken](https://github.com/firerlAGI/TraeUseToken) 的衍生版本，
 > 在上游基础上增加了月度分库、积分价值面板、每日趋势与活跃热力图等增强功能。
 > 上游项目由 [firerlAGI](https://github.com/firerlAGI) 开发，感谢原作者的开源工作。
@@ -167,6 +169,15 @@ npm run package:vsix
 ```
 
 扩展本体运行在 TRAE 自带的扩展宿主中，最终用户不需要安装 Node.js。
+
+### Windows 辅助脚本
+
+`scripts/windows/` 提供可选的本机便利脚本，会自动探测 TRAE 安装目录和 Node.js（优先 PATH 中的 `node`，其次 TRAE 自带的 `.trae-cn/binaries/node`），不依赖固定用户名。可用 `TRAE_CN_EXE` / `TRAE_CN_CLI` 环境变量覆盖探测到的路径。
+
+- `install-vsix.bat [path\to\*.vsix]`：调用 `trae-cn.cmd --install-extension` 安装 VSIX；省略参数时依次在当前目录、仓库根目录和下载目录查找最新的 `trae-use-token-*.vsix`；
+- `start-monitor.vbs [仪表盘端口] [CDP 端口]`：后台启动 `src/cli.mjs` 监听（默认 4317 / 9222），端口已在监听时直接退出；
+- `launch-trae.vbs [仪表盘端口] [CDP 端口]`：先确保监听已启动，再以 CDP 端口启动 TRAE；
+- `wait-relaunch.sh [CDP 端口]`：在 Git Bash 中等待 TRAE 完全退出后自动带 CDP 端口重启。
 
 ## 声明
 
