@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { startUsageRuntime } from "./runtime.mjs";
-import { UsageStore } from "./store.mjs";
+import { MonthlyUsageStore } from "./monthly-store.mjs";
 
 function argumentsFrom(argv) {
   const options = {
@@ -74,7 +74,7 @@ let runtime;
 let store;
 let mockTimer;
 if (options.mock) {
-  store = new UsageStore(options.db);
+  store = new MonthlyUsageStore(options.db);
   mockTimer = startMock(store);
   const { createDashboardServer } = await import("./server.mjs");
   const dashboard = createDashboardServer({

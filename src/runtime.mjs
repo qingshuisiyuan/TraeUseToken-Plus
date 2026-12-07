@@ -1,6 +1,6 @@
 import { TraeMonitor } from "./cdp.mjs";
 import { createDashboardServer } from "./server.mjs";
-import { UsageStore } from "./store.mjs";
+import { MonthlyUsageStore } from "./monthly-store.mjs";
 
 export async function startUsageRuntime({
   dbPath,
@@ -12,7 +12,7 @@ export async function startUsageRuntime({
   version = "dev",
   onLog = () => {}
 }) {
-  const store = new UsageStore(dbPath);
+  const store = new MonthlyUsageStore(dbPath);
   const state = {
     service: "trae-usage-monitor",
     version,

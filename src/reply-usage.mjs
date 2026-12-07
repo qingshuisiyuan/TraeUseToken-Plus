@@ -53,6 +53,7 @@ export class ReplyUsageWatcher {
     this.claimHistoryLookup = claimHistoryLookup;
     this.hasBilling = hasBilling;
     this.now = now;
+    this.lastForcedAt = now();
   }
 
   async evaluate(trigger = null) {
@@ -87,7 +88,19 @@ export class ReplyUsageWatcher {
         newReplyPending = true;
       }
     }
-    if (!newReplyPending) await this.backfill(replies);
+    if (!newReplyPending) {
+      const backfilled = await this.backfill(replies);
+      // TRAE may expose the usage control only after the reply finishes. A turn
+      // whose early attempts failed must be retried, otherwise its bill is lost.
+      if (!backfilled && this.now() - this.lastForcedAt >= 20000) {
+        this.lastForcedAt = this.now();
+        for (const reply of replies) {
+          if (!reply.id || !reply.ready || this.hasBilling(reply.id)) continue;
+          await this.request({ session: reply.session, id: reply.id });
+          break;
+        }
+      }
+    }
   }
 
   canRequest(id) {
@@ -103,13 +116,14 @@ export class ReplyUsageWatcher {
   }
 
   async backfill(replies) {
-    if (!this.claimHistoryLookup) return;
+    if (!this.claimHistoryLookup) return false;
     for (const { session, historical = [] } of replies) {
       const id = historical.find((item) => item && this.canRequest(item));
       if (!id) continue;
-      if (!this.claimHistoryLookup()) return;
+      if (!this.claimHistoryLookup()) return false;
       await this.request({ session, id, historical: true });
-      return;
+      return true;
     }
+    return false;
   }
 }

@@ -4,6 +4,16 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { estimateCredits, modelMultiplier } from "./models.mjs";
 
+export function rowsToCsv(rows) {
+  const headers = ["id", "observed_at", "model", "prompt_tokens", "completion_tokens", "total_tokens",
+    "cached_tokens", "cache_write_tokens", "credits", "credit_kind", "multiplier", "source", "endpoint"];
+  const cell = (value) => {
+    const text = value === null || value === undefined ? "" : String(value);
+    return /[",\r\n]/u.test(text) ? `"${text.replaceAll("\"", "\"\"")}"` : text;
+  };
+  return `\uFEFF${headers.join(",")}\r\n${rows.map((row) => headers.map((key) => cell(row[key])).join(",")).join("\r\n")}\r\n`;
+}
+
 export class UsageStore extends EventEmitter {
   constructor(path) {
     super();
@@ -190,18 +200,52 @@ export class UsageStore extends EventEmitter {
     return { total, models };
   }
 
-  csv(since = null) {
-    const rows = since
+  // 按本机时区的日期/小时聚合，给仪表盘的每日趋势与活跃热力图使用。
+  timeseries(since = null) {
+    const where = since ? "WHERE observed_at >= ?" : "";
+    const args = since ? [since] : [];
+    const days = this.db.prepare(`
+      SELECT strftime('%Y-%m-%d', observed_at, 'localtime') AS day, COUNT(*) AS calls,
+        SUM(total_tokens) AS tokens, SUM(prompt_tokens) AS prompt,
+        SUM(completion_tokens) AS completion, SUM(cached_tokens) AS cached,
+        SUM(CASE WHEN credit_kind = 'actual' THEN credits ELSE 0 END) AS credits
+      FROM calls ${where} GROUP BY day ORDER BY day`).all(...args);
+    const hours = this.db.prepare(`
+      SELECT strftime('%Y-%m-%d %H', observed_at, 'localtime') AS hour,
+        SUM(total_tokens) AS tokens,
+        SUM(CASE WHEN credit_kind = 'actual' THEN credits ELSE 0 END) AS credits
+      FROM calls ${where} GROUP BY hour ORDER BY hour`).all(...args);
+    const modelHours = this.db.prepare(`
+      SELECT model, strftime('%Y-%m-%d %H', observed_at, 'localtime') AS hour,
+        SUM(total_tokens) AS tokens
+      FROM calls ${where} GROUP BY model, hour ORDER BY hour`).all(...args);
+    const modelDays = this.db.prepare(`
+      SELECT model, strftime('%Y-%m-%d', observed_at, 'localtime') AS day,
+        SUM(total_tokens) AS tokens
+      FROM calls ${where} GROUP BY model, day ORDER BY day`).all(...args);
+    return { days, hours, modelHours, modelDays };
+  }
+
+  rows(since = null) {
+    return since
       ? this.db.prepare("SELECT * FROM calls WHERE observed_at >= ? ORDER BY id").all(since)
       : this.db.prepare("SELECT * FROM calls ORDER BY id").all();
-    const headers = ["id", "observed_at", "model", "prompt_tokens", "completion_tokens", "total_tokens",
-      "cached_tokens", "cache_write_tokens", "credits", "credit_kind", "multiplier", "source", "endpoint"];
-    const cell = (value) => {
-      const text = value === null || value === undefined ? "" : String(value);
-      return /[",\r\n]/u.test(text) ? `"${text.replaceAll("\"", "\"\"")}"` : text;
-    };
-    return `\uFEFF${headers.join(",")}\r\n${rows.map((row) => headers.map((key) => cell(row[key])).join(",")).join("\r\n")}\r\n`;
   }
+
+  // 原样复制一行，用于把旧版单库迁移到月度文件时保留积分类型与去重标识。
+  insertRaw(row) {
+    this.db.prepare(`
+      INSERT INTO calls (observed_at, source, target_id, request_id, endpoint, model,
+        prompt_tokens, completion_tokens, total_tokens, cached_tokens, cache_write_tokens,
+        credits, credit_kind, multiplier, session_id, user_message_id, agent_message_id, billing_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      row.observed_at, row.source, row.target_id, row.request_id, row.endpoint, row.model,
+      row.prompt_tokens, row.completion_tokens, row.total_tokens, row.cached_tokens, row.cache_write_tokens,
+      row.credits, row.credit_kind, row.multiplier, row.session_id, row.user_message_id,
+      row.agent_message_id, row.billing_id);
+  }
+
+  csv(since = null) { return rowsToCsv(this.rows(since)); }
 
   close() { this.db.close(); }
 }

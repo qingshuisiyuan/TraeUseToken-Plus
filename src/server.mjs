@@ -4,7 +4,8 @@ import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const publicDir = fileURLToPath(new URL("../public/", import.meta.url));
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  ".cjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
 
 export function rangeStart(range, now = new Date()) {
   if (!range || range === "all" || range === "records") return null;
@@ -17,6 +18,7 @@ export function rangeStart(range, now = new Date()) {
     return new Date(year, month, date - mondayOffset).toISOString();
   }
   if (range === "month") return new Date(year, month, 1).toISOString();
+  if (range === "last30") return new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
   return null;
 }
 
@@ -48,10 +50,15 @@ export function createDashboardServer({ store, host = "127.0.0.1", port = 4317,
 
   const server = createServer((request, response) => {
     const url = new URL(request.url, `http://${request.headers.host || `${host}:${port}`}`);
-    const range = ["day", "week", "month", "all", "records"].includes(url.searchParams.get("range"))
+    const range = ["day", "week", "month", "last30", "all", "records"].includes(url.searchParams.get("range"))
       ? url.searchParams.get("range") : "all";
     const since = rangeStart(range);
     if (url.pathname === "/api/health") return json(response, { ok: true, ...getStatus() });
+    if (url.pathname === "/api/storage") return json(response, {
+      mode: typeof store.files === "function" ? "monthly" : "single",
+      files: typeof store.files === "function" ? store.files() : [],
+      base: store.legacyPath ?? null
+    });
     if (url.pathname === "/api/native-snapshot") {
       if (request.method !== "POST") return json(response, { ok: false, error: "method not allowed" }, 405);
       void readJson(request)
@@ -69,6 +76,7 @@ export function createDashboardServer({ store, host = "127.0.0.1", port = 4317,
       return;
     }
     if (url.pathname === "/api/summary") return json(response, { ...store.summary(since), range, since });
+    if (url.pathname === "/api/timeseries") return json(response, { ...store.timeseries(since), range, since });
     if (url.pathname === "/api/calls") {
       const rows = store.recent(Number(url.searchParams.get("limit") || 100), since).map((row) => ({
         id: row.id,

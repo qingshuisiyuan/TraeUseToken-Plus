@@ -42,10 +42,27 @@ test("local API omits private correlation identifiers", async () => {
   }
 });
 
+test("timeseries aggregates by local day and hour", () => {
+  const directory = mkdtempSync(join(tmpdir(), "trae-monitor-timeseries-test-"));
+  const store = new UsageStore(join(directory, "usage.db"));
+  const observedAt = new Date(2026, 6, 5, 10, 30).toISOString();
+  store.record({ model: "DeepSeek-V4-Flash", source: "billing", observedAt,
+    promptTokens: 200, completionTokens: 20, totalTokens: 220, cachedTokens: 100,
+    credits: 0.02 });
+  const series = store.timeseries();
+  assert.equal(series.days.length, 1);
+  assert.equal(series.days[0].day, "2026-07-05");
+  assert.equal(series.days[0].tokens, 220);
+  assert.equal(series.hours[0].hour, "2026-07-05 10");
+  assert.equal(series.modelHours[0].model, "DeepSeek-V4-Flash");
+  store.close();
+});
+
 test("computes local day, Monday week and month boundaries", () => {
   const now = new Date(2026, 7, 5, 15, 30);
   assert.equal(rangeStart("day", now), new Date(2026, 7, 5).toISOString());
   assert.equal(rangeStart("week", now), new Date(2026, 7, 3).toISOString());
   assert.equal(rangeStart("month", now), new Date(2026, 7, 1).toISOString());
+  assert.equal(rangeStart("last30", now), new Date(2026, 6, 6, 15, 30).toISOString());
   assert.equal(rangeStart("all", now), null);
 });

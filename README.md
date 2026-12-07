@@ -3,13 +3,20 @@
 Trae Use Token 是一个非官方、本地优先的 TRAE CN 扩展，用于观察模型调用的 Token、
 缓存命中和积分消耗。仪表盘直接显示在 TRAE 内，不需要额外安装 Node.js，也不会把记录上传到云端。
 
+> 本仓库是 [firerlAGI/TraeUseToken](https://github.com/firerlAGI/TraeUseToken) 的衍生版本，
+> 在上游基础上增加了月度分库、积分价值面板、每日趋势与活跃热力图等增强功能。
+> 上游项目由 [firerlAGI](https://github.com/firerlAGI) 开发，感谢原作者的开源工作。
+
 ## 功能
 
 - 输入、输出、总 Token 和缓存读取/写入统计；
-- 今日、本周、本月和全部历史记录四种统计范围；
 - 调用记录卡片内滚动、吸顶表头和窄窗口横向溢出保护；
 - 按模型聚合、最近调用和缓存命中率；
 - 区分 TRAE 返回的实际积分与本地实验估算积分；
+- 今日、本周、本月、近 30 天与全部历史记录五种统计范围；本地数据按月拆分为每月一个 SQLite 文件；
+- 积分价值面板：消耗积分/产生 Token、按官网直调价计算的 Token 官方价值、每积分价值、按模型价值明细与价值倍率；
+- 套餐折算：填月费、每日积分额度和签到奖励即可自动得到每积分成本，无需手填单价；
+- 每日 Token / 积分趋势、活跃时段热力图（日期 × 小时）与时段分布；
 - 捕获 `get_session_usage` 的 `credits_float` 实际账单值；
 - TRAE 内置仪表盘、状态栏摘要和 CSV 导出；
 - 安装后自动启用免重启调用监听，Coding Plan 等不扣 TRAE 积分的任务也会计数；
@@ -25,14 +32,14 @@ Trae Use Token 是一个非官方、本地优先的 TRAE CN 扩展，用于观�
 
 ## 安装
 
-扩展已经发布到 [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=firerl.trae-use-token)
-和 [Open VSX](https://open-vsx.org/extension/firerl/trae-use-token)。TRAE 官方扩展镜像完成同步后，
-可在扩展面板搜索 `Trae Use Token` 或 `@id:firerl.trae-use-token` 并点击“安装”。
+上游版本已发布到 [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=firerl.trae-use-token)
+和 [Open VSX](https://open-vsx.org/extension/firerl/trae-use-token)，可在扩展面板搜索
+`Trae Use Token` 或 `@id:firerl.trae-use-token` 安装。
 
-如果 TRAE 商店暂时搜索不到或尚未同步最新版，可从
-[GitHub Release 下载 VSIX](https://github.com/firerlAGI/TraeUseToken/releases/download/v1.4.1/trae-use-token-1.4.1.vsix)，
-再从 TRAE 扩展面板右上角菜单选择“从 VSIX 安装”。安装完成后打开内置仪表盘，
-原生调用监听会自动开始，不需要重启 TRAE。
+本仓库为增强衍生版，暂未上架扩展商店。可从本仓库的
+[GitHub Release 页面](https://github.com/qingshuisiyuan/TraeUseToken-Plus/releases/latest) 下载 VSIX，
+或按下文「从源码开发」自行打包，再从 TRAE 扩展面板右上角菜单选择“从 VSIX 安装”。
+安装完成后打开内置仪表盘，原生调用监听会自动开始，不需要重启 TRAE。
 
 ## 首次启动
 
@@ -88,9 +95,37 @@ POST /api/v1/commercial/get_session_usage
 
 仪表盘按首次采集时间筛选和汇总。查看旧回复时收到的账单可能进入当天的采集记录。记录条数包含任务和积分等记录，覆盖范围以实际收到的数据为准。
 
+## 积分价值
+
+仪表盘的「积分价值」面板回答三个问题：这段时间消耗了多少积分、产生了多少 Token，以及这些 Token 按官网直调价值多少钱。默认选中「近 30 天」，也可切换到今日、本周、本月或全部记录。
+
+- 「Token 官方价值」按各模型官网直调价（元/百万 token）逐笔计算：非缓存输入、缓存命中、输出分别采用对应单价，再按当前缓存结构加权；匿名模型按 glm-5.3-flash 计价。
+- 「每积分价值」= Token 官方价值 ÷ 有 Token 明细的实际积分，也就是每花 1 积分换到了多少元官方价的 Token。
+- 积分成本不用手填单价：在「套餐与积分成本」里选免费版（100 积分/天）或付费版（200 积分/天），也可以自定义；再填月费与整月签到/活动奖励。每月可用积分 = 每日积分 × 30 + 签到奖励，每积分成本 = 月费 ÷ 每月可用积分。月费为 0 时显示「免费额度」，不做价格结论；填了月费后显示积分成本、净价值与价值倍率（每积分官方价值 ÷ 每积分成本），>1 表示换到的 Token 官方价值高于积分成本。
+- 按模型表格分别列出 Token、实际积分、官方价值、每积分价值、直调单价与等效单价，方便比较各模型的性价比。
+- 没有逐次 Token 明细的纯积分记录（例如账户积分变化）不会拉低每积分价值，而是单独显示为「未匹配积分」。
+
+面板同时保留原有的性价比口径：每积分 Token、每百万 Token 积分，以及按缓存结构加权的直调参考价对比。
+
+- 「每积分 Token」和「积分 / 百万 Token」只使用 TRAE 返回的实际积分（credits_float）账单样本；实验估算积分不参与。
+- 同一模型有至少 4 次实际账单样本时，用无截距三元最小二乘拟合「积分 = a×非缓存输入 + b×缓存输入 + c×输出」，按当前缓存命中结构计算边际费率，避免每次调用的固定费用把小额对话算得过低；样本不足时退化为实际积分均值，并在面板中注明口径。
+- 参考价采用与 WorkBuddy 用量看板一致的官方直调价（元 / 百万 token，输入、输出、缓存命中三档）：字节与阿里系模型参考各自官网，DeepSeek、Kimi、MiniMax 等同口径，匿名模型按 glm-5.3-flash 计价。内置表可用 traeUsage.referencePrices 覆盖。
+- 面板会计算「TRAE 等效价 ÷ 直调参考价」：≤1 显示「值」，>1 显示「不值」；月费为 0 时显示「免费额度」，不做价格结论。
+- 价格仅为参考，会随官网调整；对比按当前记录的缓存命中结构加权，实际账单以 TRAE 为准。
+
+## 每日趋势与活跃热力图
+
+仪表盘新增两组只读可视化，数据来自本机 SQLite 按**本机时区**的日期/小时聚合：
+
+- 「每日 Token 趋势」和「每日积分消耗」为内联 SVG 折线/柱状图，悬停可看具体数值；
+- 「活跃时段热力图」按日期 × 24 小时着色，颜色越深表示该时段 Token 越多，并汇总凌晨/上午/下午/晚间的占比；
+- 图表跟随顶部时间范围切换，不依赖外部图表库，离线可用。
+
 ## 本地数据与隐私
 
-数据库保存在 TRAE 分配给扩展的全局存储目录。首次安装商店版时，会自动迁移
+数据库保存在 TRAE 分配给扩展的全局存储目录，**按月拆分为独立文件**：`usage-YYYY-MM.db`（例如 `usage-2026-12.db`）。旧的单个 `usage.db` 会在首次启动时自动迁移到对应月份文件，原文件改名为 `usage.db.legacy-*` 留档。仪表盘底部会显示当前有哪些月份文件，备份或清理时可以直接按月份文件处理。
+
+首次安装商店版时，会自动迁移
 `firerl.trae-usage-monitor`、`firerlAGI.trae-usage-monitor`、`local.trae-usage-monitor` 测试版以及旧版 macOS 数据库。
 
 扩展不包含遥测或云端同步，不持久化提示词、回答正文、Cookie、授权头和原始网络响应。
@@ -111,7 +146,10 @@ POST /api/v1/commercial/get_session_usage
 - `traeUsage.servicePort`：本机单实例协调端口，默认 `4317`；
 - `traeUsage.autoStart`：自动启动监听运行时；
 - `traeUsage.nativeEnabled`：启用免重启原生调用监听，默认开启；
-- `traeUsage.debuggerEnabled`：启用 Token 调试断点兜底。
+- `traeUsage.debuggerEnabled`：启用 Token 调试断点兜底；
+- `traeUsage.plan`：套餐 JSON（type / monthlyYuan / dailyCredits / bonusCredits），仪表盘可直接改；每积分成本由月费与每日额度自动折算，默认免费版；
+- `traeUsage.creditYuan`：兼容旧版本的每积分单价，默认 0；新版推荐使用 `traeUsage.plan`；
+- `traeUsage.referencePrices`：覆盖内置直调参考价的 JSON，形如 `{"glm-5.3":[2,8,0.4]}`。
 
 ## 从源码开发
 
