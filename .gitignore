@@ -43,3 +43,6 @@ pnpm-debug.log*
 .tmp/
 tmp/
 temp/
+
+# Local backups
+备份/**

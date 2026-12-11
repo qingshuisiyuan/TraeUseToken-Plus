@@ -10,3 +10,5 @@ data/**
 coverage/**
 .nyc_output/**
 src/cli.mjs
+
+备份/**

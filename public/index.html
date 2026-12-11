@@ -143,12 +143,12 @@ function renderValue(value){
   document.querySelector('#valueSummary').innerHTML = cards;
   const rows = v.models||[];
   document.querySelector('#valueRows').innerHTML = rows.length ? rows.map(m =>
-    '<tr><td class="model-cell" title="'+esc(m.model)+'">'+esc(m.model)+'</td><td>'+num(m.tokens)+'</td><td>'+f2(m.creditsMatched)+'</td>'
+    '<tr><td class="model-cell" title="'+esc(m.model)+'">'+esc(m.resolvedModel&&m.resolvedModel!==m.model?m.model+' → '+m.resolvedModel:m.model)+'</td><td>'+num(m.tokens)+'</td><td>'+f2(m.creditsMatched)+'</td>'
     +'<td>'+(m.tokens?f2(m.creditsPerMillion):'—')+'</td><td>'+yuan(m.valueYuan)+'</td><td>'+(m.valuePerCredit?yuan(m.valuePerCredit):'—')+'</td>'
     +'<td>'+(m.tokens?f2(m.referencePerMillion):'—')+'</td><td>'+(configured&&m.tokens?f2(m.traePerMillion):'—')+'</td>'
     +'<td class="'+esc(verdict.cls)+'">'+(m.tokens?verdict.label:'—')+'</td></tr>').join('') : '<tr><td colspan="9" class="empty">暂无实际积分账单样本</td></tr>';
   const basis = t.basis==='fitted'?'实际账单拟合（已扣除固定费用）':t.basis==='averaged'?'实际积分均值估算':'样本不足';
-  let note = '样本 '+num(v.samples)+' 次 · 计算口径：'+basis+'。官方价值 = 非缓存输入/缓存输入/输出 token 分别按各模型官网价（元/百万）加权；匿名模型按 glm-5.3-flash。';
+  let note = '样本 '+num(v.samples)+' 次 · 计算口径：'+basis+'。官方价值 = 非缓存输入/缓存输入/输出 token 分别按各模型官网价（元/百万）加权；DeepSeek 按北京时间高峰 9-12/14-18 与空闲两档计价；匿名模型按 glm-5.3-flash；Auto 用积分指纹推断模型族（表中标注 →）。';
   if (t.unmatchedCredits>0) note += ' 另有 '+f2(t.unmatchedCredits)+' 积分没有逐次 Token 明细（如原生积分变化），未计入价值换算。';
   note += configured ? ' 价值倍率 = 每积分官方价值 ÷ 每积分成本；>1 表示换到的 Token 官方价值高于积分成本。' : ' 当前按免费额度显示，填写套餐月费后可计算积分成本与价值倍率。';
   document.querySelector('#valueNote').textContent = note;
